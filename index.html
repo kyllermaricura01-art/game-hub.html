@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mini Arcade</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  background: #10141c;
+  color: #e6edf7;
+  font-family: Arial, sans-serif;
+  user-select: none;
+}
+
+.app {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 145px;
+  flex-shrink: 0;
+  background: #19212e;
+  border-right: 1px solid #344052;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.logo {
+  font-size: 17px;
+  font-weight: bold;
+  padding: 8px 4px;
+  color: #7cb9ff;
+}
+
+button {
+  background: #263448;
+  color: #edf4ff;
+  border: 1px solid #40516a;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+button:active {
+  background: #45638c;
+  transform: scale(.97);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 4px 0;
+  padding: 8px;
+}
+
+.menu button.active {
+  background: #2866b9;
+  border-color: #6aabff;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  background: #1d2736;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #344052;
+}
+
+#gameTitle {
+  font-size: 17px;
+  font-weight: bold;
+}
+
+#screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.panel {
+  text-align: center;
+  width: 100%;
+  max-width: 600px;
+}
+
+.controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.status {
+  color: #b5c9e4;
+  font-size: 14px;
+  margin: 6px;
+}
+
+.board {
+  display: grid;
+  gap: 5px;
+  margin: auto;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-weight: bold;
+}
+
+.ttt {
+  grid-template-columns: repeat(3, 1fr);
+  width: min(48vh, 260px);
+}
+
+.ttt button {
+  aspect-ratio: 1;
+  font-size: 30px;
+}
+
+canvas {
+  background: #0b111b;
+  border: 1px solid #465975;
+  border-radius: 5px;
+  display: block;
+  max-width: 100%;
+  max-height: 48vh;
+  margin: auto;
+  touch-action: none;
+}
+
+.snake-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.snake-layout canvas {
+  min-width: 0;
+  max-width: 65%;
+  max-height: 65vh;
+  width: 360px;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dpad button {
+  padding: 0;
+  font-size: 19px;
+  background: #30435c;
+  touch-action: none;
+}
+
+.dpad .up { grid-area: 1 / 2; }
+.dpad .left { grid-area: 2 / 1; }
+.dpad .right { grid-area: 2 / 3; }
+.dpad .down { grid-area: 3 / 2; }
+
+.memory {
+  grid-template-columns: repeat(4, 1fr);
+  width: min(65vh, 340px);
+}
+
+.memory button {
+  aspect-ratio: 1.4;
+  font-size: 19px;
+}
+
+.mole {
+  grid-template-columns: repeat(3, 1fr);
+  width: min(60vh, 320px);
+}
+
+.mole button {
+  aspect-ratio: 1.4;
+}
+
+input {
+  background: #202c3d;
+  border: 1px solid #50637e;
+  border-radius: 6px;
+  color: white;
+  padding: 8px;
+  width: 100px;
+}
+
+.primary {
+  background: #2866b9;
+}
+
+@media (max-width: 550px) {
+  .sidebar { width: 105px; }
+  .menu button { font-size: 11px; }
+  .logo { font-size: 14px; }
+  .snake-layout { gap: 5px; }
+  .dpad {
+    grid-template-columns: repeat(3, 27px);
+    grid-template-rows: repeat(3, 27px);
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">MINI ARCADE</div>
+    <div class="menu" id="menu"></div>
+  </aside>
+
+  <main class="main">
+    <header>
+      <span id="gameTitle">Home</span>
+      <button id="musicBtn">Music: OFF</button>
+    </header>
+    <section id="screen"></section>
+  </main>
+</div>
+
+<script>
+const screen = document.getElementById("screen");
+const menu = document.getElementById("menu");
+const title = document.getElementById("gameTitle");
+
+const games = [
+  "Home", "Tic Tac Toe", "Snake", "Memory",
+  "Rock Paper Scissors", "Dice", "Guess Number",
+  "Clicker", "Pong", "Breakout", "Whack a Mole"
+];
+
+let current = "";
+let timers = [];
+let frame = 0;
+let cleanup = null;
+
+function stop() {
+  timers.forEach(t => {
+    clearInterval(t);
+    clearTimeout(t);
+  });
+  timers = [];
+  cancelAnimationFrame(frame);
+  if (cleanup) cleanup();
+  cleanup = null;
+}
+
+function interval(fn, ms) {
+  let t = setInterval(fn, ms);
+  timers.push(t);
+  return t;
+}
+
+function delay(fn, ms) {
+  let t = setTimeout(fn, ms);
+  timers.push(t);
+  return t;
+}
+
+function html(s) {
+  screen.innerHTML = '<div class="panel">' + s + '</div>';
+}
+
+function el(id) {
+  return document.getElementById(id);
+}
+
+function status(s) {
+  if (el("status")) el("status").textContent = s;
+}
+
+function resetButton() {
+  return '<button onclick="openGame(current)">Restart</button>';
+}
+
+function selectGame(name) {
+  openGame(name);
+}
+
+games.forEach(name => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => selectGame(name);
+  menu.appendChild(b);
+});
+
+function openGame(name) {
+  stop();
+  current = name;
+  title.textContent = name;
+  [...menu.children].forEach(b =>
+    b.classList.toggle("active", b.textContent === name)
+  );
+
+  switch (name) {
+    case "Home":
+      html("<h2>Mini Arcade</h2><p>Select a game from the menu.</p><p>10 offline games</p>");
+      break;
+    case "Tic Tac Toe": ticTacToe(); break;
+    case "Snake": snakeGame(); break;
+    case "Memory": memoryGame(); break;
+    case "Rock Paper Scissors": rpsGame(); break;
+    case "Dice": diceGame(); break;
+    case "Guess Number": guessGame(); break;
+    case "Clicker": clickerGame(); break;
+    case "Pong": pongGame(); break;
+    case "Breakout": breakoutGame(); break;
+    case "Whack a Mole": moleGame(); break;
+  }
+}
+
+// BACKGROUND MUSIC
+let audio = null;
+let music = false;
+let musicTimer = null;
+let noteIndex = 0;
+const melody = [262,330,392,330,294,349,440,349,
+                262,330,392,523,440,392,330,294];
+
+function tone(freq, duration, volume = .035) {
+  if (!audio) return;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(volume, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    .001, audio.currentTime + duration
+  );
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start();
+  osc.stop(audio.currentTime + duration);
+}
+
+el("musicBtn").onclick = async () => {
+  if (!audio) {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  await audio.resume();
+  music = !music;
+  el("musicBtn").textContent = "Music: " + (music ? "ON" : "OFF");
+
+  clearInterval(musicTimer);
+  if (music) {
+    musicTimer = setInterval(() => {
+      tone(melody[noteIndex++ % melody.length], .22);
+    }, 260);
+  }
+};
+
+// TIC TAC TOE
+function ticTacToe() {
+  let cells = Array(9).fill("");
+  let turn = "X";
+  let ended = false;
+  const wins = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  html(`
+    <div class="status" id="status">Player X</div>
+    <div class="board ttt">
+      ${cells.map((_,i) =>
+        `<button class="cell" id="c${i}"></button>`
+      ).join("")}
+    </div>
+    <div class="controls">${resetButton()}</div>
+  `);
+
+  cells.forEach((_,i) => {
+    el("c"+i).onclick = () => {
+      if (cells[i] || ended) return;
+      cells[i] = turn;
+      el("c"+i).textContent = turn;
+      el("c"+i).style.color = turn === "X" ? "#69b5ff" : "#ffad66";
+
+      if (wins.some(w => w.every(n => cells[n] === turn))) {
+        ended = true;
+        status("Player " + turn + " wins!");
+      } else if (cells.every(Boolean)) {
+        ended = true;
+        status("Draw!");
+      } else {
+        turn = turn === "X" ? "O" : "X";
+        status("Player " + turn);
+      }
+    };
+  });
+}
+
+// SNAKE WITH D-PAD
+function snakeGame() {
+  html(`
+    <div class="status" id="status">Score: 0</div>
+    <div class="snake-layout">
+      <canvas id="snake" width="360" height="240"></canvas>
+      <div class="dpad">
+        <button class="up" data-dir="up">&#9650;</button>
+        <button class="left" data-dir="left">&#9664;</button>
+        <button class="right" data-dir="right">&#9654;</button>
+        <button class="down" data-dir="down">&#9660;</button>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="startSnake" class="primary">Start</button>
+      ${resetButton()}
+    </div>
+  `);
+
+  const c = el("snake");
+  const ctx = c.getContext("2d");
+  const size = 12, cols = 30, rows = 20;
+  let snake = [{x:8,y:10},{x:7,y:10},{x:6,y:10}];
+  let dir = {x:1,y:0}, next = {x:1,y:0};
+  let food = {x:18,y:10};
+  let score = 0, running = false, locked = false;
+  let tick = null;
+
+  const dirs = {
+    up:{x:0,y:-1}, down:{x:0,y:1},
+    left:{x:-1,y:0}, right:{x:1,y:0}
+  };
+
+  function draw() {
+    ctx.fillStyle = "#0b111b";
+    ctx.fillRect(0,0,360,240);
+
+    ctx.strokeStyle = "#172333";
+    ctx.lineWidth = 1;
+    for(let x=0;x<=360;x+=size) {
+      ctx.beginPath(); ctx.moveTo(x,0);
+      ctx.lineTo(x,240); ctx.stroke();
+    }
+    for(let y=0;y<=240;y+=size) {
+      ctx.beginPath(); ctx.moveTo(0,y);
+      ctx.lineTo(360,y); ctx.stroke();
+    }
+
+    if(food) {
+      ctx.fillStyle = "#ff595e";
+      ctx.fillRect(food.x*size+1,food.y*size+1,10,10);
+    }
+
+    snake.forEach((p,i) => {
+      ctx.fillStyle = i === 0 ? "#a2ff86" : "#35c96a";
+      ctx.fillRect(p.x*size+1,p.y*size+1,10,10);
+    });
+  }
+
+  function spawnFood() {
+    let free = [];
+    for(let y=0;y<rows;y++)
+      for(let x=0;x<cols;x++)
+        if(!snake.some(p => p.x===x && p.y===y))
+          free.push({x,y});
+
+    food = free.length ?
+      free[Math.floor(Math.random()*free.length)] : null;
+  }
+
+  function steer(name) {
+    if(!running || locked) return;
+    const d = dirs[name];
+    if(!d || (d.x===-dir.x && d.y===-dir.y)) return;
+    if(d.x===dir.x && d.y===dir.y) return;
+    next = d;
+    locked = true;
+  }
+
+  function step() {
+    dir = next;
+    locked = false;
+    const head = {
+      x:snake[0].x+dir.x,
+      y:snake[0].y+dir.y
+    };
+
+    const eating = food &&
+      head.x===food.x && head.y===food.y;
+
+    const body = eating ? snake : snake.slice(0,-1);
+
+    if(head.x<0 || head.x>=cols ||
+       head.y<0 || head.y>=rows ||
+       body.some(p => p.x===head.x && p.y===head.y)) {
+      running = false;
+      clearInterval(tick);
+      status("Game over! Score: " + score);
+      el("startSnake").disabled = true;
+      return;
+    }
+
+    snake.unshift(head);
+    if(eating) {
+      score++;
+      status("Score: " + score);
+      spawnFood();
+      if(!food) {
+        running = false;
+        clearInterval(tick);
+        status("You win!");
+      }
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  document.querySelectorAll(".dpad button").forEach(b => {
+    b.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      steer(b.dataset.dir);
+    });
+  });
+
+  el("startSnake").onclick = () => {
+    if(running) {
+      running = false;
+      clearInterval(tick);
+      el("startSnake").textContent = "Resume";
+    } else {
+      running = true;
+      el("startSnake").textContent = "Pause";
+      tick = interval(step, 145);
+    }
+  };
+
+  const key = e => {
+    const map = {
+      ArrowUp:"up", ArrowDown:"down",
+      ArrowLeft:"left", ArrowRight:"right",
+      w:"up", s:"down", a:"left", d:"right"
+    };
+    if(map[e.key]) {
+      e.preventDefault();
+      steer(map[e.key]);
+    }
+  };
+  document.addEventListener("keydown",key);
+  cleanup = () => document.removeEventListener("keydown",key);
+  draw();
+}
+
+// MEMORY
+function memoryGame() {
+  let cards = [1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8];
+  cards.sort(() => Math.random()-.5);
+  let first = null, second = null;
+  let matched = new Set(), busy = false, moves = 0;
+
+  html(`
+    <div class="status" id="status">Moves: 0</div>
+    <div class="board memory">
+      ${cards.map((_,i) =>
+        `<button class="cell" id="m${i}">?</button>`
+      ).join("")}
+    </div>
+    <div class="controls">${resetButton()}</div>
+  `);
+
+  cards.forEach((v,i) => {
+    el("m"+i).onclick = () => {
+      if(busy || matched.has(i) || first===i) return;
+      el("m"+i).textContent = v;
+
+      if(first===null) {
+        first=i;
+        return;
+      }
+
+      second=i;
+      moves++;
+      status("Moves: " + moves);
+
+      if(cards[first]===cards[second]) {
+        matched.add(first);
+        matched.add(second);
+        el("m"+first).style.background="#246d46";
+        el("m"+second).style.background="#246d46";
+        first=second=null;
+        if(matched.size===16) status("Completed in "+moves+" moves!");
+      } else {
+        busy=true;
+        delay(() => {
+          el("m"+first).textContent="?";
+          el("m"+second).textContent="?";
+          first=second=null;
+          busy=false;
+        },700);
+      }
+    };
+  });
+}
+
+// ROCK PAPER SCISSORS
+function rpsGame() {
+  html(`
+    <div class="status" id="status">Choose your move</div>
+    <div class="controls">
+      <button onclick="playRPS(0)">Rock</button>
+      <button onclick="playRPS(1)">Paper</button>
+      <button onclick="playRPS(2)">Scissors</button>
+    </div>
+    <div class="controls">${resetButton()}</div>
+  `);
+}
+
+function playRPS(p) {
+  const names=["Rock","Paper","Scissors"];
+  const c=Math.floor(Math.random()*3);
+  const result=p===c?"Draw":
+    (p-c+3)%3===1?"You win!":"Computer wins!";
+  status("CPU: "+names[c]+" | "+result);
+}
+
+// DICE
+function diceGame() {
+  html(`
+    <div id="die" style="font-size:70px">1</div>
+    <div class="controls">
+      <button class="primary" onclick="rollDie()">Roll Dice</button>
+    </div>
+    <div class="status" id="status">Ready</div>
+  `);
+}
+
+function rollDie() {
+  const n=Math.floor(Math.random()*6)+1;
+  el("die").textContent=n;
+  status("You rolled "+n);
+}
+
+// GUESS NUMBER
+function guessGame() {
+  window.secret=Math.floor(Math.random()*100)+1;
+  window.guesses=0;
+
+  html(`
+    <p>Guess a number from 1 to 100.</p>
+    <input id="guess" type="number" min="1" max="100">
+    <div class="controls">
+      <button onclick="checkGuess()">Guess</button>
+      ${resetButton()}
+    </div>
+    <div class="status" id="status">Enter a number</div>
+  `);
+}
+
+function checkGuess() {
+  const n=Number(el("guess").value);
+  if(!Number.isInteger(n)||n<1||n>100) {
+    status("Enter 1 to 100");
+    return;
+  }
+  guesses++;
+  status(n===secret?"Correct! Attempts: "+guesses:
+    n<secret?"Too low":"Too high");
+}
+
+// CLICKER
+function clickerGame() {
+  let score=0;
+  html(`
+    <div class="status" id="status">Clicks: 0</div>
+    <div class="controls">
+      <button class="primary" id="clickBtn"
+        style="width:150px;height:65px;font-size:20px">CLICK</button>
+    </div>
+    <div class="controls">${resetButton()}</div>
+  `);
+  el("clickBtn").onclick=()=>status("Clicks: "+(++score));
+}
+
+// PONG
+function pongGame() {
+  html(`
+    <div class="status" id="status">You 0 : 0 CPU</div>
+    <canvas id="pong" width="480" height="260"></canvas>
+    <div class="controls">
+      <button id="pUp">Up</button>
+      <button id="pDown">Down</button>
+      ${resetButton()}
+    </div>
+  `);
+
+  const c=el("pong"), ctx=c.getContext("2d");
+  let py=100,cy=100,x=240,y=130,vx=3,vy=2;
+  let a=0,b=0,move=0;
+
+  function control(id,d) {
+    el(id).onpointerdown=e=>{
+      e.preventDefault(); move=d;
+      el(id).setPointerCapture(e.pointerId);
+    };
+    el(id).onpointerup=()=>move=0;
+    el(id).onpointercancel=()=>move=0;
+  }
+  control("pUp",-1); control("pDown",1);
+
+  c.onpointermove=e=>{
+    if(e.buttons) {
+      const r=c.getBoundingClientRect();
+      py=(e.clientY-r.top)*260/r.height-30;
+    }
+  };
+
+  function update() {
+    py=Math.max(0,Math.min(200,py+move*5));
+    cy+=Math.sign(y-(cy+30))*2.3;
+    cy=Math.max(0,Math.min(200,cy));
+    x+=vx; y+=vy;
+    if(y<5||y>255) vy*=-1;
+    if(vx<0&&x<=19&&x>=8&&y>=py&&y<=py+60) vx=Math.abs(vx);
+    if(vx>0&&x>=461&&x<=472&&y>=cy&&y<=cy+60) vx=-Math.abs(vx);
+
+    if(x<0||x>480) {
+      if(x<0)b++; else a++;
+      status("You "+a+" : "+b+" CPU");
+      x=240;y=130;vx=x<0?3:-vx;vy=2;
+    }
+
+    ctx.fillStyle="#0b111b";ctx.fillRect(0,0,480,260);
+    ctx.fillStyle="#6c829e";
+    for(let i=0;i<260;i+=16)ctx.fillRect(238,i,4,8);
+    ctx.fillStyle="#8ac3ff";ctx.fillRect(8,py,10,60);
+    ctx.fillStyle="#ffac72";ctx.fillRect(462,cy,10,60);
+    ctx.fillStyle="#ffffff";ctx.fillRect(x-5,y-5,10,10);
+    frame=requestAnimationFrame(update);
+  }
+  update();
+}
+
+// BREAKOUT
+function breakoutGame() {
+  html(`
+    <div class="status" id="status">Score: 0</div>
+    <canvas id="breakout" width="480" height="260"></canvas>
+    <div class="controls">
+      <button id="leftB">Left</button>
+      <button id="rightB">Right</button>
+      ${resetButton()}
+    </div>
+  `);
+
+  const c=el("breakout"),ctx=c.getContext("2d");
+  let px=195,x=240,y=190,vx=2,vy=-2.5,score=0,move=0,live=true;
+  let bricks=[];
+  for(let r=0;r<4;r++)
+    for(let col=0;col<8;col++)
+      bricks.push({x:col*60+3,y:r*20+8,alive:true});
+
+  function bind(id,d) {
+    el(id).onpointerdown=e=>{
+      e.preventDefault();move=d;
+      el(id).setPointerCapture(e.pointerId);
+    };
+    el(id).onpointerup=()=>move=0;
+    el(id).onpointercancel=()=>move=0;
+  }
+  bind("leftB",-1);bind("rightB",1);
+
+  c.onpointermove=e=>{
+    if(e.buttons) {
+      const r=c.getBoundingClientRect();
+      px=Math.max(0,Math.min(390,(e.clientX-r.left)*480/r.width-45));
+    }
+  };
+
+  function update() {
+    if(!live)return;
+    px=Math.max(0,Math.min(390,px+move*5));
+    x+=vx;y+=vy;
+    if(x<5||x>475)vx*=-1;
+    if(y<5)vy=Math.abs(vy);
+    if(vy>0&&y>=235&&y<=248&&x>=px&&x<=px+90)
+      vy=-Math.abs(vy);
+
+    bricks.forEach(b=>{
+      if(b.alive&&x>=b.x&&x<=b.x+54&&y>=b.y&&y<=b.y+16) {
+        b.alive=false;vy*=-1;score++;
+        status("Score: "+score);
+      }
+    });
+
+    if(y>260) {live=false;status("Game over! Score: "+score);}
+    if(score===32) {live=false;status("You win!");}
+
+    ctx.fillStyle="#0b111b";ctx.fillRect(0,0,480,260);
+    bricks.forEach((b,i)=>{
+      if(b.alive) {
+        ctx.fillStyle=["#528df0","#36b6a0","#d89b45","#b675dc"][Math.floor(i/8)];
+        ctx.fillRect(b.x,b.y,54,16);
+      }
+    });
+    ctx.fillStyle="#83baff";ctx.fillRect(px,242,90,10);
+    ctx.fillStyle="#fff";ctx.beginPath();
+    ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
+    if(live)frame=requestAnimationFrame(update);
+  }
+  update();
+}
+
+// WHACK A MOLE
+function moleGame() {
+  let active=-1,score=0;
+  html(`
+    <div class="status" id="status">Score: 0</div>
+    <div class="board mole">
+      ${Array.from({length:9},(_,i)=>
+        `<button class="cell" id="hole${i}">-</button>`
+      ).join("")}
+    </div>
+    <div class="controls">${resetButton()}</div>
+  `);
+
+  function next() {
+    for(let i=0;i<9;i++) {
+      el("hole"+i).textContent="-";
+      el("hole"+i).style.background="#263448";
+    }
+    active=Math.floor(Math.random()*9);
+    el("hole"+active).textContent="HIT";
+    el("hole"+active).style.background="#b27828";
+  }
+
+  for(let i=0;i<9;i++) {
+    el("hole"+i).onclick=()=>{
+      if(i===active) {
+        score++;
+        status("Score: "+score);
+        next();
+      }
+    };
+  }
+  next();
+  interval(next,900);
+}
+
+openGame("Home");
+</script>
+</body>
+</html>
